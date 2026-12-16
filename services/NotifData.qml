@@ -55,11 +55,9 @@ QtObject {
 
     readonly property bool hasFullscreen: {
         const monitor = Hypr.focusedMonitor;
-        const specialName = monitor?.lastIpcObject.specialWorkspace?.name;
-        if (specialName) {
-            const specialWs = Hypr.workspaces.values.find(ws => ws.name === specialName);
-            return specialWs?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
-        }
+        const specialWs = Hypr.focusedSpecialWorkspace;
+        if (specialWs)
+            return specialWs.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1);
         return monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false;
     }
 
@@ -166,9 +164,7 @@ QtObject {
         }
 
         function onActionsChanged(): void {
-            // qmllint disable unresolved-type
-            notif.actions = notif.notification.actions.map(a => ({
-                        // qmllint enable unresolved-type
+            notif.actions = (notif.notification.actions as Array).map(a => ({
                         identifier: a.identifier,
                         text: a.text,
                         invoke: () => a.invoke()
@@ -242,9 +238,8 @@ QtObject {
         urgency = notification.urgency;
         resident = notification.resident;
         hasActionIcons = notification.hasActionIcons;
-        // qmllint disable unresolved-type
-        actions = notification.actions.map(a => ({
-                    // qmllint enable unresolved-type
+
+        actions = (notification.actions as Array).map(a => ({
                     identifier: a.identifier,
                     text: a.text,
                     invoke: () => a.invoke()

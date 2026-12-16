@@ -4,8 +4,9 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell.Wayland
 import Caelestia.Config
+import Caelestia.Multimedia
+import Caelestia.State
 import qs.components
-import qs.components.images
 import qs.services
 
 WlSessionLockSurface {
@@ -187,8 +188,9 @@ WlSessionLockSurface {
     Component {
         id: wallpaperBackground
 
-        CachingImage {
-            path: Wallpapers.current
+        Visual {
+            source: Wallpapers.current
+            playing: PersistentState.wallpaperPlaying
         }
     }
 
@@ -202,7 +204,7 @@ WlSessionLockSurface {
         implicitWidth: size
         implicitHeight: size
 
-        visible: Config.lock.enabled
+        visible: !Config.lock.hidden
         rotation: 180
         scale: 0
 
