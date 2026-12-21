@@ -97,7 +97,7 @@ Item {
     }
 
     Binding {
-        when: root.isDetached || (root.hasCurrent && root.currentName === "wirelesspassword")
+        when: root.isDetached || (root.hasCurrent && (root.currentName === "wirelesspassword" || (root.currentName === "clock" && Countdowns.composing)))
 
         target: QsWindow.window
         property: "WlrLayershell.keyboardFocus"

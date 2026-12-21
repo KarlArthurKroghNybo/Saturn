@@ -104,6 +104,59 @@ StyledWindow {
         win: root
     }
 
+    // Clock popout shortcuts (clockCalendar, clockTimer, clockFocus, clockStopwatch,
+    // clockWorld): open it at the bar clock on the active screen and pin it.
+    function findClock(item: Item): Item {
+        if (!item)
+            return null;
+        if (item.objectName === "taskbarClock")
+            return item;
+        for (const child of item.children) {
+            const found = findClock(child);
+            if (found)
+                return found;
+        }
+        return null;
+    }
+
+    Connections {
+        function onOpenRequested(page: int): void {
+            if (root.screenState !== ShellState.forActive() || root.hasFullscreen)
+                return;
+            const pop = panels.popouts;
+            if (pop.hasCurrent && pop.currentName === "clock")
+                return; // already open; the popout switches page itself
+            const clock = root.findClock(bar);
+            if (!clock)
+                return;
+            pop.currentName = "clock";
+            pop.currentCenter = clock.mapToItem(clock.parent.parent, 0, clock.implicitHeight / 2).y;
+            pop.hasCurrent = true;
+            Chrono.popoutPinned = true;
+        }
+
+        function onCloseRequested(): void {
+            if (panels.popouts.currentName === "clock")
+                panels.popouts.hasCurrent = false;
+        }
+
+        target: Chrono
+    }
+
+    Connections {
+        function onHasCurrentChanged(): void {
+            if (!panels.popouts.hasCurrent)
+                Chrono.popoutPinned = false;
+        }
+
+        function onCurrentNameChanged(): void {
+            if (panels.popouts.currentName !== "clock")
+                Chrono.popoutPinned = false;
+        }
+
+        target: panels.popouts
+    }
+
     HyprlandFocusGrab {
         id: focusGrab
 
@@ -115,6 +168,9 @@ StyledWindow {
             if (!conf.dashboard.showOnHover && s.dashboard && conf.dashboard.enabled)
                 return true;
             if (panels.popouts.currentName.startsWith("traymenu") && (panels.popouts.current as StackView)?.depth > 1)
+                return true;
+            // Clock popout opened from a shortcut: a click outside closes it.
+            if (Chrono.popoutPinned && panels.popouts.hasCurrent)
                 return true;
             return false;
         }

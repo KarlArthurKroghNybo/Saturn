@@ -8,6 +8,7 @@ import Caelestia.Plugins
 import qs.components
 import qs.services
 import qs.modules.bar.popouts.kblayout
+import qs.modules.bar.popouts.clock
 
 Item {
     id: root
@@ -118,6 +119,11 @@ Item {
         Popout {
             name: "kblayout"
             sourceComponent: KbLayout {}
+        }
+
+        Popout {
+            name: "clock"
+            sourceComponent: ClockPopout {}
         }
 
         Popout {
