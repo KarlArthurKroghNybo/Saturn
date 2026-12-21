@@ -28,17 +28,18 @@ Searcher {
             return GlobalConfig.launcher.actions.values.filter(a => a.enabled && (enableDangerous || !a.dangerous));
         }
 
-        Action {}
+        Action {
+        }
     }
 
     component Action: QtObject {
+        readonly property list<string> command: modelData.command ?? []
+        readonly property bool dangerous: modelData.dangerous ?? false
+        readonly property string desc: modelData.description ? Tr.trMarked(modelData.description) : Tr.trCtx("No description", "launcher action with no description")
+        readonly property bool enabled: modelData.enabled ?? true
+        readonly property string icon: modelData.icon ?? "help_outline"
         required property var modelData
         readonly property string name: modelData.name ? Tr.trMarked(modelData.name) : Tr.trCtx("Unnamed", "launcher action with no name")
-        readonly property string desc: modelData.description ? Tr.trMarked(modelData.description) : Tr.trCtx("No description", "launcher action with no description")
-        readonly property string icon: modelData.icon ?? "help_outline"
-        readonly property list<string> command: modelData.command ?? []
-        readonly property bool enabled: modelData.enabled ?? true
-        readonly property bool dangerous: modelData.dangerous ?? false
 
         function onClicked(list: AppList): void {
             if (command.length === 0)

@@ -25,6 +25,9 @@ Variants {
         color: contentItem.Config.background.wallpaperEnabled ? "black" : "transparent"
         surfaceFormat.opaque: false
 
+        // Let pointer input reach the external wallpaper below this visual layer.
+        mask: Region {}
+
         anchors.top: true
         anchors.bottom: true
         anchors.left: true

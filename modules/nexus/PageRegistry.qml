@@ -6,6 +6,11 @@ import Caelestia.I18n
 QtObject {
     id: root
 
+    readonly property var navigationPages: {
+        const categories = ["appearance", "connectivity", "system", "shell", "about"];
+        return pages.map((page, index) => Object.assign({pageIndex: index}, page))
+            .sort((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category) || a.pageIndex - b.pageIndex);
+    }
     readonly property list<var> pages: [
         // Appearance
         {
