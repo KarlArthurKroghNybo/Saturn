@@ -149,6 +149,11 @@ QtObject {
                 Component {
                     BarClock {}
                 }
+
+                // Dock (sub-page 12)
+                Component {
+                    DockPanel {}
+                }
             }
         },
         Component {

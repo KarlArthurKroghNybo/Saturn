@@ -51,6 +51,13 @@ PageBase {
         }
 
         NavRow {
+            icon: "dock"
+            text: Tr.tr("Dock")
+            subtext: Config.dock.enabled ? Tr.trCtx("Enabled", "panel status") : Tr.trCtx("Disabled", "panel status")
+            onClicked: root.nState.openSubPage(12)
+        }
+
+        NavRow {
             last: true
             icon: "tune"
             text: Tr.tr("OSD")
