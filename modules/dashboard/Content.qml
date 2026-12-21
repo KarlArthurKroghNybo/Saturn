@@ -169,7 +169,7 @@ Item {
             Component {
                 id: mediaComponent
 
-                Media {
+                MediaEqualizer {
                     screenState: root.screenState
                 }
             }
