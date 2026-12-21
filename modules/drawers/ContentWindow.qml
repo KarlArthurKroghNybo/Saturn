@@ -47,7 +47,7 @@ StyledWindow {
             return 0;
 
         const thresholds = [];
-        for (const panel of ["dashboard", "launcher", "session", "sidebar"])
+        for (const panel of ["dashboard", "launcher", "session", "sidebar", "dock"])
             if (contentItem.Config[panel].enabled)
                 thresholds.push(contentItem.Config[panel].dragThreshold);
         return Math.max(...thresholds);
@@ -57,6 +57,7 @@ StyledWindow {
         screenState.launcher = false;
         screenState.session = false;
         screenState.dashboard = false;
+        screenState.dock = false;
         panels.popouts.close();
     }
 
@@ -180,6 +181,7 @@ StyledWindow {
             root.screenState.session = false;
             root.screenState.sidebar = false;
             root.screenState.dashboard = false;
+            root.screenState.dock = false;
             panels.popouts.hasCurrent = false;
             bar.closeTray();
         }
@@ -250,6 +252,9 @@ StyledWindow {
             }
             launcher.transform: Matrix4x4 {
                 matrix: blobs.launcher.deformMatrix
+            }
+            dock.transform: Matrix4x4 {
+                matrix: blobs.dock.deformMatrix
             }
             session.transform: Matrix4x4 {
                 matrix: blobs.session.deformMatrix

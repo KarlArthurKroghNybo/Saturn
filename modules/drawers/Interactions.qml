@@ -24,6 +24,13 @@ CustomMouseArea {
     property bool osdShortcutActive
     property bool utilitiesShortcutActive
     property bool sidebarShortcutActive
+    property bool dockShortcutActive
+
+    Timer {
+        id: dockHideTimer
+        interval: 100
+        onTriggered: root.screenState.dock = false
+    }
 
     function withinPanelHeight(panel: Item, x: real, y: real): bool {
         const panelY = root.borderThickness + panel.y;
@@ -92,6 +99,9 @@ CustomMouseArea {
 
             if (Config.sidebar.showOnHover && !sidebarShortcutActive)
                 screenState.sidebar = false;
+
+            if (Config.dock.showOnHover && !dockShortcutActive && !panels.dock.contextMenuOpen)
+                dockHideTimer.start();
         }
     }
 
@@ -205,15 +215,44 @@ CustomMouseArea {
                 screenState.sidebar = false;
         }
 
-        // Show launcher on hover, or show/hide on drag if hover is disabled
+        // Bottom edge: launcher and dock. Whichever doesn't use hover opens on drag.
         if (Config.launcher.showOnHover) {
-            if (!screenState.launcher && inBottomPanel(panels.launcher, x, y))
+            if (!screenState.launcher && inBottomPanel(panels.launcher, x, y)) {
                 screenState.launcher = true;
-        } else if (pressed && inBottomPanel(panels.launcher, dragStart.x, dragStart.y) && withinPanelWidth(panels.launcher, x, y)) {
-            if (dragY < -Config.launcher.dragThreshold)
-                screenState.launcher = true;
-            else if (dragY > Config.launcher.dragThreshold)
-                screenState.launcher = false;
+                dockHideTimer.stop();
+            }
+
+            // Dock on drag (when the launcher uses hover)
+            if (Config.dock.enabled && pressed && inBottomPanel(panels.dock, dragStart.x, dragStart.y) && !screenState.launcher) {
+                if (dragY < -Config.dock.dragThreshold) {
+                    dockHideTimer.stop();
+                    screenState.dock = true;
+                } else if (dragY > Config.dock.dragThreshold) {
+                    screenState.dock = false;
+                }
+            }
+        } else {
+            if (pressed && inBottomPanel(panels.launcher, dragStart.x, dragStart.y) && withinPanelWidth(panels.launcher, x, y)) {
+                if (dragY < -Config.launcher.dragThreshold) {
+                    screenState.launcher = true;
+                    dockHideTimer.stop();
+                } else if (dragY > Config.launcher.dragThreshold) {
+                    screenState.launcher = false;
+                }
+            }
+
+            // Dock on hover (when the launcher uses drag)
+            if (Config.dock.enabled && Config.dock.showOnHover && !pressed) {
+                const showDockHover = inBottomPanel(panels.dock, x, y) && !screenState.launcher;
+                if (showDockHover) {
+                    dockHideTimer.stop();
+                    dockShortcutActive = false;
+                    if (!screenState.dock)
+                        screenState.dock = true;
+                } else if (screenState.dock && !dockShortcutActive && !dockHideTimer.running && !panels.dock.contextMenuOpen) {
+                    dockHideTimer.start();
+                }
+            }
         }
 
         // Show dashboard on hover
@@ -266,6 +305,7 @@ CustomMouseArea {
                 root.osdShortcutActive = false;
                 root.utilitiesShortcutActive = false;
                 root.sidebarShortcutActive = false;
+                root.dockShortcutActive = false;
 
                 // Also hide dashboard and OSD if they're not being hovered
                 const inDashboardArea = root.inTopPanel(root.panels.dashboard, root.mouseX, root.mouseY);
@@ -334,6 +374,16 @@ CustomMouseArea {
             } else {
                 // Sidebar hidden, clear shortcut flag
                 root.sidebarShortcutActive = false;
+            }
+        }
+
+        function onDockChanged() {
+            if (root.screenState.dock) {
+                dockHideTimer.stop();
+                if (!root.inBottomPanel(root.panels.dock, root.mouseX, root.mouseY))
+                    root.dockShortcutActive = true;
+            } else {
+                root.dockShortcutActive = false;
             }
         }
 

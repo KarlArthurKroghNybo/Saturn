@@ -11,6 +11,15 @@ PersistentProperties {
     property bool dashboard
     property bool utilities
     property bool sidebar
+    property bool dock
+
+    // App picked from the launcher (dock pinning); called instead of launching
+    property var launcherPickCallback: undefined
+
+    onLauncherChanged: {
+        if (launcher)
+            dock = false;
+    }
 
     // Dashboard state
     property int dashboardTab
