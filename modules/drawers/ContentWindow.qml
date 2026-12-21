@@ -6,9 +6,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
-import Caelestia.Blobs
 import Caelestia.Config
-import Caelestia.Plugins
 import Caelestia.Scheme
 import Caelestia.State
 import qs.components
@@ -22,10 +20,6 @@ StyledWindow {
 
     readonly property alias bar: bar
     readonly property alias interactionWrapper: interactions
-    readonly property bool pluginHoverActive: Array.from(borderPlugins.instances).some(panel => panel.cornerHovered || panel.pointerHovered)
-    readonly property int pluginHoverTriggerSize: borderPlugins.instances.length > 0 ? 32 : 0
-    readonly property real pluginDrawerWidth: Math.max(0, ...Array.from(borderPlugins.instances, panel => panel.visible ? panel.width : 0))
-    readonly property real pluginDrawerHeight: Math.max(0, ...Array.from(borderPlugins.instances, panel => panel.visible ? Math.max(0, panel.y + panel.height) : 0))
     readonly property alias panelBlobs: blobs
 
     readonly property ScreenState screenState: ShellState.forScreen(screen)
@@ -96,13 +90,6 @@ StyledWindow {
 
         Region {
             x: root.width - width
-            y: 0
-            width: Math.max(root.pluginDrawerWidth + root.borderThickness, root.pluginHoverTriggerSize)
-            height: Math.max(root.pluginDrawerHeight + root.borderThickness, root.pluginHoverTriggerSize)
-        }
-
-        Region {
-            x: root.width - width
             y: panels.osdWrapper.y + root.borderThickness
             width: panels.osdWrapper.width * (1 - panels.osd.offsetScale) + root.borderThickness
             height: panels.osd.height
@@ -155,7 +142,6 @@ StyledWindow {
     }
 
     Item {
-        id: borderSurface
         anchors.fill: parent
         opacity: root.surfaceColour.a
         layer.enabled: true
@@ -270,95 +256,5 @@ StyledWindow {
         screen: root.screen
         slot: "panels"
         component: panels
-    }
-
-    Variants {
-        id: borderPlugins
-        model: Plugins.entryPoints(EntryPointType.ShellPanel).filter(entry => entry.properties.borderAttached)
-
-        Item {
-            id: pluginPanel
-            required property pluginEntryPoint modelData
-            parent: panels
-            readonly property bool cornerHovered: cornerHover.hovered && cornerHover.point.position.x >= root.width - 32 && cornerHover.point.position.y <= 32
-            readonly property bool pointerHovered: cornerHover.hovered
-                && cornerHover.point.position.x >= bar.implicitWidth + x
-                && cornerHover.point.position.x <= bar.implicitWidth + x + width
-                && cornerHover.point.position.y >= root.borderThickness + y
-                && cornerHover.point.position.y <= root.borderThickness + y + height
-
-            readonly property bool shouldBeActive: pluginLoader.status === EntryPointLoader.Ready && (pluginLoader.item?.panelVisible ?? false)
-            property real offsetScale: shouldBeActive ? 0 : 1
-            property real retainedWidth: 400
-            property real retainedHeight: 180
-            implicitWidth: shouldBeActive ? pluginLoader.implicitWidth : retainedWidth
-            implicitHeight: shouldBeActive ? pluginLoader.implicitHeight : retainedHeight
-            visible: offsetScale < 1
-            opacity: Math.max(0, Math.min(1, 1 - offsetScale))
-            anchors.top: parent.top
-            anchors.right: parent.right
-            anchors.rightMargin: (-implicitWidth - 5) * offsetScale
-            z: 20
-
-            Behavior on offsetScale { Anim {} }
-            Behavior on implicitHeight {
-                enabled: pluginPanel.shouldBeActive && pluginPanel.offsetScale === 0
-                Anim { type: Anim.FastSpatial }
-            }
-            FrameAnimation {
-                running: pluginPanel.shouldBeActive
-                onTriggered: {
-                    pluginPanel.retainedWidth = pluginLoader.implicitWidth;
-                    pluginPanel.retainedHeight = pluginLoader.implicitHeight;
-                }
-            }
-            transform: Matrix4x4 { matrix: pluginBg.deformMatrix }
-
-            EntryPointLoader {
-                id: pluginLoader
-                anchors.fill: parent
-                entryPoint: pluginPanel.modelData
-            }
-
-            HoverHandler { id: pluginHover }
-            Binding {
-                when: pluginLoader.item !== null && "panelHostHovered" in pluginLoader.item
-                target: pluginLoader.item
-                property: "panelHostHovered"
-                value: pluginPanel.pointerHovered
-            }
-            Binding {
-                when: pluginLoader.item !== null && "panelCornerHovered" in pluginLoader.item
-                target: pluginLoader.item
-                property: "panelCornerHovered"
-                value: pluginPanel.cornerHovered
-            }
-
-            PanelBg {
-                id: pluginBg
-                parent: blobs
-                panel: pluginPanel
-                deformAmount: pluginPanel.modelData.properties.deformAmount ?? 0.1
-                visible: pluginPanel.visible
-            }
-        }
-    }
-
-    HoverHandler {
-        id: cornerHover
-        parent: root.contentItem
-    }
-
-    component PanelBg: BlobRect {
-        required property Item panel
-        property real deformAmount: 0.15
-
-        group: blobs.group
-        x: panel.x + bar.implicitWidth
-        y: panel.y + root.borderThickness
-        implicitWidth: panel.width
-        implicitHeight: panel.height
-        radius: Tokens.rounding.extraLarge
-        deformScale: (deformAmount * Config.appearance.deformScale) / 10000
     }
 }

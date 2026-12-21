@@ -26,7 +26,6 @@ Item {
     readonly property alias notifications: notifsBg
     readonly property alias utilities: utilsBg
     readonly property alias popouts: popoutBg
-    readonly property alias group: blobGroup // Saturn: border-attached plugin panels
 
     BlobGroup {
         id: blobGroup

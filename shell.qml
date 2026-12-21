@@ -60,4 +60,5 @@ ShellRoot {
     GameMode {}
     IdleInhibit {}
     IdleMonitors {}
+    WallpaperHook {}
 }

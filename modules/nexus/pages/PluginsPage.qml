@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import Quickshell
 import Caelestia.Components
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.components.controls
 import qs.services
@@ -34,7 +35,7 @@ PageBase {
         //     Layout.alignment: Qt.AlignHCenter
         //     visible: root.allPlugins.length === 0
         //     text: qsTr("No plugins found in %1").arg("~/.config/caelestia/plugins")
-        //     color: Colours.palette.m3outline
+        //     color: Colours.palette.outline
         //     font: Tokens.font.body.medium
         // }
 
@@ -42,7 +43,7 @@ PageBase {
         SectionHeader {
             first: true
             text: qsTr("Installed plugins")
-            color: Colours.palette.m3onSurface
+            color: Colours.palette.onSurface
             font: Tokens.font.title.medium
         }
 
@@ -61,7 +62,7 @@ PageBase {
         // Store
         SectionHeader {
             text: qsTr("Browse plugins")
-            color: Colours.palette.m3onSurface
+            color: Colours.palette.onSurface
             font: Tokens.font.title.medium
         }
 
@@ -130,7 +131,7 @@ PageBase {
         //         first: index === 0
         //         last: index === root.issueList.length - 1
         //         icon: "error"
-        //         iconColour: Colours.palette.m3error
+        //         iconColour: Colours.palette.error
         //         label: modelData.name || modelData.dir
         //         subtext: modelData.error
         //     }
@@ -143,12 +144,13 @@ PageBase {
         property alias plugins: model.values
 
         Layout.fillWidth: true
-        implicitHeight: animatedContentHeight
+        implicitHeight: contentHeight
 
         cellWidth: 300 // Minimum cell width, elements stretch to fill complete view width
+        fillWidth: true
         rowSpacing: Tokens.spacing.large
         columnSpacing: Tokens.spacing.large
-        estimatedRowHeight: 426 // Height per plugin card with default tokens and 2 line description, at nexus initial size
+        estimatedItemHeight: 426 // Height per plugin card with default tokens and 2 line description, at nexus initial size
 
         asynchronous: true
         cacheBuffer: 400
@@ -158,9 +160,7 @@ PageBase {
         stiffness: 380
         damping: 0.8
 
-        enterDuration: Tokens.anim.durations.expressiveDefaultEffects
         removeDuration: Tokens.anim.durations.expressiveDefaultEffects
-        easing: Tokens.anim.expressiveDefaultEffects
 
         useCustomViewport: true
         viewport: {
@@ -197,25 +197,25 @@ PageBase {
         // TODO: it won't have the installed property, it would be more like checking instanceof PluginManifest vs another type
         readonly property bool isInstalled: modelData.installed ?? false
 
-        color: Colours.tPalette.m3surfaceContainer
+        color: Colours.tPalette.surfaceContainer
         radius: Tokens.rounding.extraLarge
 
         implicitHeight: heroWrapper.implicitHeight + detailLayout.implicitHeight + detailLayout.anchors.topMargin + detailLayout.anchors.margins
 
-        StyledClippingRect {
+        ClipRect {
             id: heroWrapper
 
             anchors.left: parent.left
             anchors.right: parent.right
             implicitHeight: width * 9 / 16
 
-            color: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
+            color: Colours.layer(Colours.palette.surfaceContainerHighest, 2)
             radius: Tokens.rounding.extraLarge
 
             MaterialIcon {
                 anchors.centerIn: parent
                 text: "image"
-                color: Colours.palette.m3outline
+                color: Colours.palette.outline
                 fontStyle: Tokens.font.icon.extraLarge
                 opacity: 1 - heroImage.opacity
             }
@@ -259,7 +259,7 @@ PageBase {
                 Layout.topMargin: -parent.spacing / 2
                 Layout.fillWidth: true
                 text: qsTr("By %1").arg(plugin.modelData.author)
-                color: Colours.palette.m3outline
+                color: Colours.palette.outline
                 font: Tokens.font.body.small
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             }
@@ -269,7 +269,7 @@ PageBase {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 text: plugin.modelData.description.repeat(Math.round(Math.random()) + 1)
-                color: Colours.palette.m3onSurfaceVariant
+                color: Colours.palette.onSurfaceVariant
                 font: Tokens.font.body.small
                 wrapMode: Text.WrapAtWordBoundaryOrAnywhere
             }
@@ -285,7 +285,7 @@ PageBase {
                     StyledRect {
                         required property string modelData
 
-                        color: Colours.palette.m3tertiaryContainer
+                        color: Colours.palette.tertiaryContainer
                         radius: Tokens.rounding.full
 
                         implicitWidth: tagText.implicitWidth + Tokens.padding.medium * 2
@@ -296,7 +296,7 @@ PageBase {
 
                             anchors.centerIn: parent
                             text: parent.modelData
-                            color: Colours.palette.m3onTertiaryContainer
+                            color: Colours.palette.onTertiaryContainer
                             font: Tokens.font.label.small
                         }
                     }
