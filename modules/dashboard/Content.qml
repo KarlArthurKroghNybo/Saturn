@@ -40,6 +40,12 @@ Item {
                 iconName: "cloud",
                 text: Tr.tr("Weather"),
                 enabled: Config.dashboard.showWeather
+            },
+            {
+                component: appsComponent,
+                iconName: "monitoring",
+                text: Tr.tr("Apps"),
+                enabled: Config.dashboard.showPerformance
             }
         ];
         return allTabs.filter(tab => tab.enabled);
@@ -184,6 +190,12 @@ Item {
                 id: weatherComponent
 
                 WeatherTab {}
+            }
+
+            Component {
+                id: appsComponent
+
+                AppsTab {}
             }
 
             Behavior on contentX {
