@@ -24,6 +24,9 @@ WRAPPERS = {"bash", "sh", "fish", "zsh", "dash", "env", "systemd", "(sd-pam)", "
             "userpages", "uwsm", "sudo", "login", "sddm-helper", "start-hyprland", "gamemoderun"}
 SCOPE = re.compile(r"^app-(?:flatpak-)?(.+?)(?:-\d+|@[^.]*)?\.(?:scope|service|slice)$")
 
+# Units systemd-run made a name up for, like run-p3238-i33005.service
+TRANSIENT = re.compile(r"^run-(?:p\d+-i\d+|[ru]?[0-9a-f]+)\.")
+
 
 def read(path):
     with open(path, errors="replace") as file:
@@ -101,16 +104,17 @@ def app_of(pid, processes):
             name = unescape(match[1])
             return name.rpartition(".")[2].lower() or name, name, False
     unit = cgroup.rpartition("/")[2]
-    if unit.endswith(".service") and not unit.startswith("user@"):
+    service = unit.endswith(".service") and not unit.startswith("user@")
+    if service and not TRANSIENT.match(unit):
         name = unescape(unit.removesuffix(".service"))
         return name.lower(), name, True
-    # Started straight from the session: the outermost process that is not a launcher
+    # Started straight from the session or by systemd-run: the outermost process that is not a launcher
     name, current = processes[pid]["comm"], pid
     while current in processes and processes[current]["comm"] != "Hyprland":
         if processes[current]["cgroup"] == cgroup and processes[current]["comm"] not in WRAPPERS:
             name = processes[current]["comm"]
         current = processes[current]["ppid"]
-    return name.lower(), name, False
+    return name.lower(), name, service
 
 
 def fold_services(apps):
