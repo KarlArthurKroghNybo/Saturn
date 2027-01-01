@@ -13,7 +13,7 @@ StyledRect {
     color: Colours.tPalette.surfaceContainer
     radius: Tokens.rounding.extraLarge
 
-    implicitWidth: Tokens.sizes.dashboard.perfNetworkCardWidth
+    implicitWidth: Math.round(Tokens.sizes.dashboard.perfNetworkCardWidth * 0.72)
     implicitHeight: Tokens.sizes.dashboard.perfNetworkCardHeight
 
     ServiceRef {

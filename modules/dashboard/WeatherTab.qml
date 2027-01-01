@@ -152,36 +152,46 @@ Item {
         anchors.fill: parent
         spacing: Tokens.spacing.medium
 
-        RowLayout {
-            Layout.leftMargin: Tokens.padding.large
-            Layout.rightMargin: Tokens.padding.large
+        StyledRect {
             Layout.fillWidth: true
+            implicitHeight: bigInfoRow.implicitHeight + Tokens.padding.medium * 2
+
+            radius: Tokens.rounding.extraLarge
+            color: Colours.tPalette.surfaceContainer
 
             Column {
+                anchors.left: parent.left
+                anchors.right: bigInfoRow.left
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: Tokens.padding.extraLarge
+                anchors.rightMargin: Tokens.spacing.large
                 spacing: Tokens.spacing.extraSmall
 
                 StyledText {
+                    width: parent.width
                     text: Weather.city || Tr.tr("Loading...")
-                    font: Tokens.font.body.builders.large.size(28).weight(Font.DemiBold).build()
+                    font: Tokens.font.body.builders.large.size(20).weight(Font.DemiBold).build()
                     color: Colours.palette.onSurface
+                    elide: Text.ElideRight
                 }
 
                 StyledText {
+                    width: parent.width
                     text: {
                         root.dateKey;
                         return new Date().toLocaleDateString(Qt.locale(), "dddd, MMMM d");
                     }
                     font: Tokens.font.body.small
                     color: Colours.palette.onSurfaceVariant
+                    elide: Text.ElideRight
                 }
             }
 
-            Item {
-                Layout.fillWidth: true
-            }
-
             Row {
-                spacing: Tokens.spacing.largeIncreased
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.rightMargin: Tokens.padding.extraLarge
+                spacing: Tokens.spacing.large
 
                 WeatherStat {
                     icon: "wb_twilight"
@@ -197,14 +207,6 @@ Item {
                     colour: Colours.palette.tertiary
                 }
             }
-        }
-
-        StyledRect {
-            Layout.fillWidth: true
-            implicitHeight: bigInfoRow.implicitHeight + Tokens.padding.small
-
-            radius: Tokens.rounding.extraLarge * 2
-            color: Colours.tPalette.surfaceContainer
 
             RowLayout {
                 id: bigInfoRow
@@ -215,7 +217,7 @@ Item {
                 MaterialIcon {
                     Layout.alignment: Qt.AlignVCenter
                     text: Weather.icon
-                    fontStyle: Tokens.font.icon.builders.extraLarge.scale(3).build()
+                    fontStyle: Tokens.font.icon.builders.extraLarge.scale(1.8).build()
                     color: Colours.palette.secondary
                     animate: true
                 }
@@ -226,7 +228,7 @@ Item {
 
                     StyledText {
                         text: Weather.temp
-                        font: Tokens.font.body.builders.large.size(28 * 2).weight(Font.Medium).build()
+                        font: Tokens.font.body.builders.large.size(38).weight(Font.Medium).build()
                         color: Colours.palette.primary
                     }
 
@@ -288,7 +290,6 @@ Item {
 
         RowLayout {
             Layout.fillWidth: true
-            Layout.topMargin: Tokens.spacing.medium
             Layout.leftMargin: Tokens.padding.medium
             Layout.rightMargin: Tokens.padding.medium
             visible: root.allHourly.length > 0
@@ -363,7 +364,6 @@ Item {
         }
 
         StyledText {
-            Layout.topMargin: Tokens.spacing.medium
             Layout.leftMargin: Tokens.padding.medium
             visible: forecastRepeater.count > 0
             text: Tr.tr("7-day forecast")
@@ -387,7 +387,7 @@ Item {
                     required property var modelData
 
                     Layout.fillWidth: true
-                    implicitHeight: forecastItemColumn.implicitHeight + Tokens.padding.medium * 2
+                    implicitHeight: forecastItemColumn.implicitHeight + Tokens.padding.small * 2
 
                     radius: Tokens.rounding.large
                     color: Colours.tPalette.surfaceContainer
@@ -396,7 +396,7 @@ Item {
                         id: forecastItemColumn
 
                         anchors.centerIn: parent
-                        spacing: Tokens.spacing.small
+                        spacing: Tokens.spacing.extraSmall
 
                         StyledText {
                             Layout.alignment: Qt.AlignHCenter
@@ -417,7 +417,7 @@ Item {
                         MaterialIcon {
                             Layout.alignment: Qt.AlignHCenter
                             text: forecastItem.modelData.icon
-                            fontStyle: Tokens.font.icon.extraLarge
+                            fontStyle: Tokens.font.icon.large
                             color: Colours.palette.secondary
                         }
 
@@ -579,7 +579,7 @@ Item {
             readonly property real lastX: strip.xAt(strip.firstIdx + strip.slotCount - 1)
 
             Layout.fillWidth: true
-            Layout.preferredHeight: 120
+            Layout.preferredHeight: 92
 
             Item {
                 id: chartContent
@@ -772,8 +772,8 @@ Item {
 
         signal clicked
 
-        implicitWidth: 36
-        implicitHeight: 36
+        implicitWidth: 32
+        implicitHeight: 32
         radius: Tokens.rounding.full
         color: Colours.tPalette.surfaceContainerHigh
         opacity: shown ? (active ? 1 : 0.38) : 0
