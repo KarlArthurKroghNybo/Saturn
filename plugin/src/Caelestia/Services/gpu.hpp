@@ -1,5 +1,7 @@
 #pragma once
 
+#include <qelapsedtimer.h>
+#include <qnumeric.h>
 #include <qprocess.h>
 #include <qqmlintegration.h>
 #include <qstringlist.h>
@@ -53,6 +55,7 @@ private:
     void finishNameSource(int index, int generation, QString name);
 
     void readGenericUsage();
+    void readAgxUsage();
     void startNvidiaUsage();
     void readGpuTemperature();
     void resetUsage();
@@ -64,6 +67,8 @@ private:
     void setType(GpuType value);
     void setName(QString value);
     void setDetecting(bool value);
+    void setPercentage(qreal value);
+    void setTemperature(qreal value);
 
     // The config override, Auto meaning "resolve by probing". Read only to decide
     // whether to probe and which name sources apply; never exposed.
@@ -73,11 +78,18 @@ private:
     QString m_name;
     bool m_detecting = false;
     qreal m_percentage = 0.0;
-    qreal m_temperature = 0.0;
+    // NaN when the GPU exposes no temperature reading
+    qreal m_temperature = qQNaN();
 
     // /sys/class/drm card busy files, enumerated once at construction (the card
     // set is static at runtime) and reused by resolution and the tick path.
     QStringList m_busyFiles;
+
+    // Apple AGX stats file, empty on other GPUs. It has no gpu_busy_percent, so usage is
+    // the growth of its cumulative busy time between ticks.
+    QString m_agxStatsFile;
+    QElapsedTimer m_agxTimer;
+    quint64 m_agxLastBusyNs = 0;
 
     // Bumped per resolution so callbacks from a superseded probe are dropped
     int m_generation = 0;

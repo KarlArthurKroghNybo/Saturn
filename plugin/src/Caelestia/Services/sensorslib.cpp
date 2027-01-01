@@ -142,19 +142,25 @@ std::optional<double> cpuPackageTemp() {
 
     std::optional<double> primary;  // Package id N / Tdie
     std::optional<double> fallback; // Tctl
+    std::optional<double> cluster;  // Hottest Apple silicon P-/E-cluster sensor
 
-    forEachTempFeature(
-        SENSORS_BUS_TYPE_ANY, [&](const sensors_chip_name* chip, const sensors_feature* feat, const QByteArray& label) {
-            if (labelStartsWith(label, "Package id ") || labelEquals(label, "Tdie")) {
-                if (const auto v = readTempInput(chip, feat))
-                    primary = v;
-            } else if (labelEquals(label, "Tctl")) {
-                if (const auto v = readTempInput(chip, feat))
-                    fallback = v;
-            }
-        });
+    forEachTempFeature(SENSORS_BUS_TYPE_ANY, [&](const sensors_chip_name* chip, const sensors_feature* feat,
+                                                 const QByteArray& label) {
+        if (labelStartsWith(label, "Package id ") || labelEquals(label, "Tdie")) {
+            if (const auto v = readTempInput(chip, feat))
+                primary = v;
+        } else if (labelEquals(label, "Tctl")) {
+            if (const auto v = readTempInput(chip, feat))
+                fallback = v;
+        } else if (labelStartsWith(label, "P-cluster Temperature") || labelStartsWith(label, "E-cluster Temperature")) {
+            if (const auto v = readTempInput(chip, feat); v && (!cluster || *v > *cluster))
+                cluster = v;
+        }
+    });
 
-    return primary.has_value() ? primary : fallback;
+    if (primary)
+        return primary;
+    return fallback ? fallback : cluster;
 }
 
 std::optional<double> gpuPciAverageTemp() {

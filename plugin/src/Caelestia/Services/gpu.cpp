@@ -15,7 +15,8 @@ using Qt::StringLiterals::operator""_s;
 
 namespace {
 
-QStringList gpuBusyFiles() {
+// Existing /sys/class/drm/cardN/device/<name> files
+QStringList cardDeviceFiles(const QString& name) {
     static const QRegularExpression k_cardRe(u"^card\\d+$"_s);
 
     QStringList files;
@@ -25,9 +26,9 @@ QStringList gpuBusyFiles() {
         if (!k_cardRe.match(it.fileName()).hasMatch()) {
             continue;
         }
-        const QString busy = path + u"/device/gpu_busy_percent"_s;
-        if (QFile::exists(busy)) {
-            files << busy;
+        const QString file = path + u"/device/"_s + name;
+        if (QFile::exists(file)) {
+            files << file;
         }
     }
     return files;
@@ -102,6 +103,20 @@ QString parseLspciName(const QByteArray& out) {
     return {};
 }
 
+QString parseVulkaninfoName(const QByteArray& out) {
+    static const QRegularExpression k_nameRe(u"deviceName\\s*=\\s*([^(\\n]+)"_s);
+
+    auto it = k_nameRe.globalMatch(QString::fromUtf8(out));
+    while (it.hasNext()) {
+        const QString cleaned = cleanName(it.next().captured(1));
+        if (!cleaned.isEmpty() && !cleaned.startsWith(u"llvmpipe"_s)) {
+            return cleaned;
+        }
+    }
+
+    return {};
+}
+
 struct NameSource {
     QString program;
     QStringList args;
@@ -110,8 +125,8 @@ struct NameSource {
 
 // Name probes in priority order; the first non-empty result wins. Which of them run
 // depends on the resolved type.
-const std::array<NameSource, 3>& nameSources() {
-    static const std::array<NameSource, 3> k_sources = {
+const std::array<NameSource, 4>& nameSources() {
+    static const std::array<NameSource, 4> k_sources = {
         {
             {
                 .program = u"nvidia-smi"_s,
@@ -128,6 +143,12 @@ const std::array<NameSource, 3>& nameSources() {
                 .args = {},
                 .parse = &parseLspciName,
             },
+            {
+                // Names GPUs that are not on a PCI bus, such as Apple silicon
+                .program = u"vulkaninfo"_s,
+                .args = { u"--summary"_s },
+                .parse = &parseVulkaninfoName,
+            },
         },
     };
     return k_sources;
@@ -141,7 +162,8 @@ constexpr int k_firstGenericSource = 1;
 
 Gpu::Gpu(QObject* parent)
     : TickingService(parent) {
-    m_busyFiles = gpuBusyFiles();
+    m_busyFiles = cardDeviceFiles(u"gpu_busy_percent"_s);
+    m_agxStatsFile = cardDeviceFiles(u"agx_stats"_s).value(0);
 
     const auto* svc = caelestia::shell::config::ConfigSingleton::instance()->services();
     m_userType = svc->gpuType();
@@ -204,9 +226,30 @@ void Gpu::setDetecting(bool value) {
     emit detectingChanged();
 }
 
+void Gpu::setPercentage(qreal value) {
+    if (std::abs(value - m_percentage) <= 0.0001) {
+        return;
+    }
+    m_percentage = value;
+    emit percentageChanged();
+}
+
+void Gpu::setTemperature(qreal value) {
+    // NaN never compares equal, so match it explicitly
+    if ((qIsNaN(value) && qIsNaN(m_temperature)) || std::abs(value - m_temperature) <= 0.05) {
+        return;
+    }
+    m_temperature = value;
+    emit temperatureChanged();
+}
+
 void Gpu::tick() {
     if (m_type == GpuType::Generic) {
-        readGenericUsage();
+        if (m_busyFiles.isEmpty() && !m_agxStatsFile.isEmpty()) {
+            readAgxUsage();
+        } else {
+            readGenericUsage();
+        }
         readGpuTemperature();
     } else if (m_type == GpuType::Nvidia) {
         startNvidiaUsage();
@@ -256,7 +299,7 @@ void Gpu::finishNameSource(int index, int generation, QString name) {
         if (!name.isEmpty())
             setType(GpuType::Nvidia);
         else
-            setType(m_busyFiles.isEmpty() ? GpuType::None : GpuType::Generic);
+            setType(m_busyFiles.isEmpty() && m_agxStatsFile.isEmpty() ? GpuType::None : GpuType::Generic);
 
         if (m_type == GpuType::None) {
             setName({});
@@ -322,10 +365,31 @@ void Gpu::readGenericUsage() {
             ++count;
         }
     }
-    const qreal newPerc = count > 0 ? sum / count / 100.0 : 0.0;
-    if (std::abs(newPerc - m_percentage) > 0.0001) {
-        m_percentage = newPerc;
-        emit percentageChanged();
+    setPercentage(count > 0 ? sum / count / 100.0 : 0.0);
+}
+
+void Gpu::readAgxUsage() {
+    QFile f(m_agxStatsFile);
+    if (!f.open(QIODevice::ReadOnly | QIODevice::Text)) {
+        return;
+    }
+    const QByteArray data = f.readAll();
+
+    static const QRegularExpression k_busyRe(u"^busy_ns\\s+(\\d+)$"_s, QRegularExpression::MultilineOption);
+    const auto match = k_busyRe.match(QString::fromLatin1(data));
+    if (!match.hasMatch()) {
+        return;
+    }
+
+    const quint64 busyNs = match.captured(1).toULongLong();
+    const bool hasBaseline = m_agxTimer.isValid() && busyNs >= m_agxLastBusyNs;
+    const qint64 elapsedNs = m_agxTimer.isValid() ? m_agxTimer.nsecsElapsed() : 0;
+    const quint64 busyDiff = hasBaseline ? busyNs - m_agxLastBusyNs : 0;
+    m_agxTimer.start();
+    m_agxLastBusyNs = busyNs;
+
+    if (hasBaseline && elapsedNs > 0) {
+        setPercentage(qBound(0.0, static_cast<qreal>(busyDiff) / static_cast<qreal>(elapsedNs), 1.0));
     }
 }
 
@@ -353,35 +417,22 @@ void Gpu::startNvidiaUsage() {
             bool ok2 = false;
             const qreal usage = parts.at(0).trimmed().toDouble(&ok1) / 100.0;
             const qreal temp = parts.at(1).trimmed().toDouble(&ok2);
-            if (ok1 && std::abs(usage - m_percentage) > 0.0001) {
-                m_percentage = usage;
-                emit percentageChanged();
+            if (ok1) {
+                setPercentage(usage);
             }
-            if (ok2 && std::abs(temp - m_temperature) > 0.05) {
-                m_temperature = temp;
-                emit temperatureChanged();
+            if (ok2) {
+                setTemperature(temp);
             }
         });
 }
 
 void Gpu::readGpuTemperature() {
-    const auto t = sensorslib::gpuPciAverageTemp();
-    const qreal newTemp = t.value_or(0.0);
-    if (std::abs(newTemp - m_temperature) > 0.05) {
-        m_temperature = newTemp;
-        emit temperatureChanged();
-    }
+    setTemperature(sensorslib::gpuPciAverageTemp().value_or(qQNaN()));
 }
 
 void Gpu::resetUsage() {
-    if (std::abs(m_percentage) > 0.0001) {
-        m_percentage = 0.0;
-        emit percentageChanged();
-    }
-    if (std::abs(m_temperature) > 0.05) {
-        m_temperature = 0.0;
-        emit temperatureChanged();
-    }
+    setPercentage(0.0);
+    setTemperature(qQNaN());
 }
 
 } // namespace caelestia::shell::services

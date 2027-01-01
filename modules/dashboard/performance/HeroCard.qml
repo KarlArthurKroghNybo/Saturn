@@ -81,6 +81,7 @@ StyledRect {
         anchors.bottom: parent.bottom
         anchors.margins: Tokens.padding.largeIncreased
         spacing: Tokens.spacing.extraSmall
+        visible: !isNaN(root.temperature) // Not every GPU exposes a temperature sensor
 
         RowLayout {
             Layout.leftMargin: -Tokens.padding.extraSmall
@@ -88,7 +89,7 @@ StyledRect {
 
             MaterialIcon {
                 Layout.topMargin: Math.round(fontInfo.pointSize * 0.08)
-                text: root.temperature > 90 ? "thermometer_alert" : "thermometer"
+                text: "thermometer"
                 color: root.temperature > 90 ? Colours.palette.error : root.accent
                 fontStyle: Tokens.font.icon.medium
                 fill: 1
