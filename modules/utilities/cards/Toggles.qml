@@ -167,6 +167,14 @@ StyledRect {
                     }
                 }
                 DelegateChoice {
+                    roleValue: "wallpaperOnBattery"
+                    delegate: Toggle {
+                        icon: "animated_images"
+                        checked: LiveWallpaper.allowOnBattery
+                        onClicked: LiveWallpaper.allowOnBattery = !LiveWallpaper.allowOnBattery
+                    }
+                }
+                DelegateChoice {
                     roleValue: "dnd"
                     delegate: Toggle {
                         icon: "notifications_off"

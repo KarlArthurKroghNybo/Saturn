@@ -142,6 +142,14 @@ PageBase {
         }
 
         ToggleRow {
+            text: Tr.tr("Live wallpaper on battery")
+            subtext: Tr.tr("Keep the live wallpaper playing when unplugged")
+            disabled: !Config.utilities.cards.quickToggles
+            checked: root.isToggleOn("wallpaperOnBattery")
+            onToggled: root.setToggleOn("wallpaperOnBattery", checked)
+        }
+
+        ToggleRow {
             text: Tr.tr("Do not disturb")
             subtext: Tr.tr("Silence notifications")
             disabled: !Config.utilities.cards.quickToggles

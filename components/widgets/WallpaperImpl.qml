@@ -3,8 +3,9 @@ import Caelestia
 import Caelestia.Config
 import Caelestia.Multimedia
 import Caelestia.Scheme
-import Caelestia.Shaders
 import Caelestia.State
+import Caelestia.Shaders
+import qs.services
 
 Item {
     id: root
@@ -87,7 +88,7 @@ Item {
         id: live
 
         anchors.fill: parent
-        playing: PersistentState.wallpaperPlaying && root.playing
+        playing: LiveWallpaper.playing && root.playing
         unloadDelay: 10000
         animate: false
         layer.enabled: true
