@@ -6,6 +6,8 @@ helper process counts towards its app. Runs until stdout closes.
 
 mem: KiB of RAM (PSS, so shared libraries are split fairly) plus GPU buffers
 cpu: share of all cores, 0-1
+swap: KiB swapped out (SwapPss)
+pids: every process of the app. roots: the ones whose parent belongs to another app
 gpu: share of the busiest GPU engine, 0-1. The top-level one is the whole GPU, if known
 """
 import glob
@@ -46,15 +48,33 @@ def process(pid):
 
 
 def memory(pid):
+    """(RAM, swap) in KiB."""
     try:
-        return int(re.search(r"^Pss:\s+(\d+)", read(f"/proc/{pid}/smaps_rollup"), re.M)[1])
+        rollup = read(f"/proc/{pid}/smaps_rollup")
+        swap = re.search(r"^SwapPss:\s+(\d+)", rollup, re.M)
+        return int(re.search(r"^Pss:\s+(\d+)", rollup, re.M)[1]), int(swap[1]) if swap else 0
     except (OSError, TypeError):
         # Another user's process: private pages are the closest readable figure
         try:
             _, resident, shared = read(f"/proc/{pid}/statm").split()[:3]
-            return (int(resident) - int(shared)) * PAGE_KIB
+            ram = (int(resident) - int(shared)) * PAGE_KIB
         except (OSError, ValueError):
-            return 0
+            return 0, 0
+        try:
+            swap = re.search(r"^VmSwap:\s+(\d+)", read(f"/proc/{pid}/status"), re.M)
+            return ram, int(swap[1]) if swap else 0
+        except OSError:
+            return ram, 0
+
+
+def swap_totals():
+    """(used, total) swap in KiB."""
+    try:
+        info = dict(re.findall(r"^(\w+):\s+(\d+)", read("/proc/meminfo"), re.M))
+        total = int(info.get("SwapTotal", 0))
+        return total - int(info.get("SwapFree", 0)), total
+    except OSError:
+        return 0, 0
 
 
 def gpu_clients(pid):
@@ -119,10 +139,10 @@ def app_of(pid, processes):
 
 def fold_services(apps):
     """Merge background services that use next to nothing into one entry."""
-    kept, rest = {}, {"id": "background", "name": "background", "mem": 0, "cpu": 0, "gpu": 0, "procs": 0}
+    kept, rest = {}, {"id": "background", "name": "background", "mem": 0, "swap": 0, "cpu": 0, "gpu": 0, "procs": 0}
     for group, app in apps.items():
-        if app.pop("service") and app["mem"] < 50 * 1024 and app["cpu"] < 0.02 and app["gpu"] < 0.02:
-            for key in ("mem", "cpu", "gpu", "procs"):
+        if app.pop("service") and app["mem"] < 50 * 1024 and app["swap"] < 50 * 1024 and app["cpu"] < 0.02 and app["gpu"] < 0.02:
+            for key in ("mem", "swap", "cpu", "gpu", "procs"):
                 rest[key] += app[key]
         else:
             kept[group] = app
@@ -134,7 +154,7 @@ def fold_services(apps):
 def main():
     last_ticks, last_engines, last_time, last_busy = {}, {}, None, None
     while True:
-        processes, apps, ticks, engines, seen = {}, {}, {}, {}, set()
+        processes, apps, ticks, engines, seen, groups = {}, {}, {}, {}, set(), {}
         now = time.monotonic()
         busy = gpu_busy()
         elapsed = now - last_time if last_time else None
@@ -147,9 +167,14 @@ def main():
             if info["ppid"] == "2" or pid == "2":
                 continue  # Kernel threads
             group, name, service = app_of(pid, processes)
-            app = apps.setdefault(group, {"id": group, "name": name, "mem": 0, "cpu": 0, "procs": 0, "gpu": {}, "service": service})
+            app = apps.setdefault(group, {"id": group, "name": name, "mem": 0, "swap": 0, "cpu": 0, "procs": 0, "gpu": {}, "service": service,
+                                              "pids": [], "roots": []})
+            groups[pid] = group
             app["procs"] += 1
-            app["mem"] += memory(pid)
+            app["pids"].append(int(pid))
+            ram, swap = memory(pid)
+            app["mem"] += ram
+            app["swap"] += swap
             key = (pid, info["start"])
             ticks[key] = info["ticks"]
             if elapsed:
@@ -164,6 +189,9 @@ def main():
                     for engine, value in used.items():
                         delta = max(0, value - last_engines[client].get(engine, value)) / 1e9 / elapsed
                         app["gpu"][engine] = app["gpu"].get(engine, 0) + delta
+        for pid, group in groups.items():
+            if groups.get(processes[pid]["ppid"]) != group:
+                apps[group]["roots"].append(int(pid))
         for app in apps.values():
             app["gpu"] = max(app["gpu"].values(), default=0)
         total, scale = None, 1
@@ -177,7 +205,9 @@ def main():
             app["cpu"] = round(min(1, app["cpu"]), 4)
             app["mem"] = round(app["mem"])
         apps = fold_services(apps)
-        print(json.dumps({"ready": elapsed is not None, "gpu": total, "apps": list(apps.values())}), flush=True)
+        swap_used, swap_total = swap_totals()
+        print(json.dumps({"ready": elapsed is not None, "gpu": total, "swapUsed": swap_used, "swapTotal": swap_total,
+                          "apps": list(apps.values())}), flush=True)
         # The first sample only has memory, so follow it up quickly
         time.sleep(INTERVAL if elapsed else 0.5)
         last_ticks, last_engines, last_time, last_busy = ticks, engines, now, busy

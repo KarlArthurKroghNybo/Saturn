@@ -12,8 +12,9 @@ import Caelestia.Services
 import qs.components
 import qs.components.containers
 import qs.modules.dashboard.apps
+import qs.services
 
-// Which apps use memory, CPU and GPU. Sampled only while this tab is open.
+// Which apps use memory, swap, CPU and GPU. Sampled only while this tab is open.
 Item {
     id: root
 
@@ -23,6 +24,20 @@ Item {
     property bool failed
     property var gpuTotal: null // Measured with the apps where the driver allows, so the figures add up
     property string hoveredId
+    property string expandedId // Row opened with right-click
+    property ScreenState screenState // Closed after jumping to a window
+    // Closing these would take the desktop down with them
+    readonly property var protectedIds: ["system", "background", "hyprland", "qs", "caelestia-shell", "pipewire", "xwayland", "systemd", "(sd-pam)", "gdm-session-wor"]
+    property real swapUsed // KiB, sent with each sample
+    property real swapTotal
+    readonly property bool hasSwap: swapTotal > 0
+    readonly property var metrics: hasSwap ? ["mem", "swap", "cpu", "gpu"] : ["mem", "cpu", "gpu"]
+    readonly property var icons: ({
+            mem: "memory_alt",
+            swap: "swap_horiz",
+            cpu: "memory",
+            gpu: "view_in_ar"
+        })
 
     readonly property var sortedIds: Object.values(apps).sort((a, b) => b[metric] - a[metric] || b.mem - a.mem).map(a => a.id)
     readonly property string topId: sortedIds[0] ?? ""
@@ -32,20 +47,69 @@ Item {
     // Straight from the wallpaper's scheme, same roles as the Performance tab
     readonly property var accents: ({
             mem: Colours.palette.tertiary,
+            swap: Colours.palette.onTertiaryContainer,
             cpu: Colours.palette.primary,
             gpu: Colours.palette.secondary
         })
 
     function share(app: var, key: string): real {
         const value = app?.[key] ?? 0;
-        return Math.max(0, Math.min(1, key === "mem" ? value / Math.max(1, Memory.total) : value));
+        if (key === "mem")
+            return Math.max(0, Math.min(1, value / Math.max(1, Memory.total)));
+        if (key === "swap")
+            return Math.max(0, Math.min(1, value / Math.max(1, swapTotal)));
+        return Math.max(0, Math.min(1, value));
     }
 
     function format(app: var, key: string): string {
         const value = app?.[key] ?? 0;
-        if (key === "mem")
+        if (key === "mem" || key === "swap")
             return value >= 1024000 ? `${(value / 1048576).toFixed(1)} GB` : `${Math.round(value / 1024)} MB`;
         return ready ? percent(value) : "–";
+    }
+
+    function windowsOf(app: var): var {
+        const pids = app?.pids ?? [];
+        return Hypr.toplevels.values.filter(t => pids.includes(t.lastIpcObject?.pid));
+    }
+
+    function placeOf(app: var): string {
+        const windows = windowsOf(app);
+        if (!windows.length)
+            return (app?.roots?.length ?? 0) > 0 ? Tr.tr("Running in the background") : Tr.tr("No windows");
+        const spaces = [...new Set(windows.map(t => {
+                    const name = t.workspace?.name ?? "?";
+                    return name.startsWith("special:") ? name.slice(8) : name;
+                }))];
+        const where = spaces.length === 1 ? Tr.tr("Workspace %1").arg(spaces[0]) : Tr.tr("Workspaces %1").arg(spaces.join(", "));
+        return windows.length === 1 ? where : Tr.tr("%1 windows · %2").arg(windows.length).arg(where);
+    }
+
+    function focusApp(app: var): void {
+        const windows = windowsOf(app);
+        // Prefer a window on the current workspace, else the first one
+        const target = windows.find(t => t.workspace === Hypr.focusedWorkspace) ?? windows[0];
+        if (!target)
+            return;
+        const wsName = target.workspace?.name ?? "";
+        const openSpecial = Hypr.focusedMonitor?.lastIpcObject?.specialWorkspace?.name ?? "";
+        if (openSpecial.startsWith("special:") && !wsName.startsWith("special:"))
+            Hypr.toggleSpecial(openSpecial.slice("special:".length));
+        if (wsName)
+            Hypr.dispatch(`hl.dsp.focus({ workspace = ${Hypr.luaString(wsName)} })`);
+        Hypr.dispatch(`hl.dsp.focus({ window = "address:0x${target.address}" })`);
+        expandedId = "";
+        if (screenState)
+            screenState.dashboard = false;
+    }
+
+    function closeApp(app: var): void {
+        const roots = (app?.roots ?? []).filter(pid => pid > 1);
+        if (!roots.length || protectedIds.includes(app.id))
+            return;
+        // SIGTERM lets the program shut down cleanly, tray apps included
+        Quickshell.execDetached(["kill", "-TERM", ...roots.map(String)]);
+        expandedId = "";
     }
 
     function percent(value: real): string {
@@ -99,6 +163,8 @@ Item {
                     root.ready = sample.ready;
                     root.apps = apps;
                     root.gpuTotal = sample.gpu;
+                    root.swapUsed = sample.swapUsed ?? 0;
+                    root.swapTotal = sample.swapTotal ?? 0;
                 } catch (e) {
                     console.warn("Apps tab: unreadable sample:", e);
                     return;
@@ -126,6 +192,7 @@ Item {
                     return Tr.tr("#%1 in the list").arg(root.sortedIds.indexOf(root.hoveredId) + 1);
                 return ({
                         mem: Tr.tr("Most memory"),
+                        swap: Tr.tr("Most swap"),
                         cpu: Tr.tr("Most CPU"),
                         gpu: Tr.tr("Most GPU")
                     })[root.metric];
@@ -134,6 +201,7 @@ Item {
             share: root.share(app, root.metric)
             shareText: ({
                     mem: Tr.tr("%1 of memory"),
+                    swap: Tr.tr("%1 of swap"),
                     cpu: Tr.tr("%1 of the CPU"),
                     gpu: Tr.tr("%1 of the GPU")
                 })[root.metric].arg(root.percent(share))
@@ -215,12 +283,15 @@ Item {
                         accent: root.accent
                         value: root.format(app, root.metric)
                         fill: root.share(app, root.metric) / Math.max(0.0001, root.share(root.apps[root.topId], root.metric))
-                        details: ["mem", "cpu", "gpu"].filter(k => k !== root.metric).map(k => ({
-                                    icon: ({
-                                            mem: "memory_alt",
-                                            cpu: "memory",
-                                            gpu: "view_in_ar"
-                                        })[k],
+                        expanded: root.expandedId === modelData
+                        canFocus: root.windowsOf(app).length > 0
+                        place: expanded ? root.placeOf(app) : ""
+                        canClose: (app?.roots?.length ?? 0) > 0 && !root.protectedIds.includes(modelData)
+                        onToggleRequested: root.expandedId = expanded ? "" : modelData
+                        onFocusRequested: root.focusApp(app)
+                        onCloseRequested: root.closeApp(app)
+                        details: root.metrics.filter(k => k !== root.metric).map(k => ({
+                                    icon: root.icons[k],
                                     text: root.format(app, k)
                                 }))
                         onHoveredChanged: {
