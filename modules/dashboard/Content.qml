@@ -195,7 +195,9 @@ Item {
             Component {
                 id: appsComponent
 
-                AppsTab {}
+                AppsTab {
+                    screenState: root.screenState
+                }
             }
 
             Behavior on contentX {

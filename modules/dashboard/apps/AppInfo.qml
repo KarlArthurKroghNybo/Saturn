@@ -7,6 +7,7 @@ import Caelestia.I18n
 Singleton {
     readonly property var special: ({
             "qs": [Tr.tr("Caelestia shell"), "dashboard"],
+            "caelestia-shell": [Tr.tr("Caelestia shell"), "dashboard"],
             "hyprland": [Tr.tr("Hyprland"), "select_window"],
             "waywallen": [Tr.tr("Live wallpaper"), "wallpaper"],
             "xdg-desktop-portal-hyprland": [Tr.tr("Screen sharing"), "screen_share"],
